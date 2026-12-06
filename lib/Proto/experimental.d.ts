@@ -27,6 +27,20 @@ export function encodeProtoFields(fields: ProtoField[] | Record<number, number |
 export function decodeProtoFields(input: ProtoBytes): DecodedProtoField[];
 export function inspectProto(input: ProtoBytes): Array<Pick<DecodedProtoField, 'fieldNumber' | 'wireType' | 'value' | 'raw'>>;
 
+export class ExperimentalProtoEnvelope<T = unknown> {
+    constructor(type: { encode(value: T): { finish(): Uint8Array }; decode(bytes: Uint8Array): T }, message: T, unknownFields?: DecodedProtoField[]);
+    readonly type: { encode(value: T): { finish(): Uint8Array }; decode(bytes: Uint8Array): T };
+    message: T;
+    unknownFields: DecodedProtoField[];
+    static decode<T>(type: { encode(value: T): { finish(): Uint8Array }; decode(bytes: Uint8Array): T }, input: ProtoBytes): ExperimentalProtoEnvelope<T>;
+    encode(): Uint8Array;
+    hasUnknownFields(): boolean;
+    fieldNumbers(): number[];
+}
+
+export function decodeExperimentalMessage<T>(type: { encode(value: T): { finish(): Uint8Array }; decode(bytes: Uint8Array): T }, input: ProtoBytes): ExperimentalProtoEnvelope<T>;
+export function encodeExperimentalMessage<T>(envelope: ExperimentalProtoEnvelope<T>): Uint8Array;
+
 export class ExperimentalProtoRegistry {
     register<T, R>(name: string, codec: ExperimentalCodec<T, R>): this;
     registerProtobuf<T>(name: string, type: { encode(value: T): { finish(): Uint8Array }; decode(bytes: Uint8Array): unknown; fromObject?(value: T): T }): this;

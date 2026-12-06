@@ -77,6 +77,23 @@ For genuinely new field numbers, use `encodeProtoFields` and `decodeProtoFields`
 preserve raw wire fields, then add a generated schema and codec once the shape has been verified.
 Unknown fields are never invented or attached to a normal message automatically.
 
+To keep a payload received from a newer client intact while this fork's generated schema is
+older, use `ExperimentalProtoEnvelope`:
+
+```js
+import { proto, decodeExperimentalMessage, encodeExperimentalMessage } from 'baileys';
+
+const envelope = decodeExperimentalMessage(proto.Message, capturedMessageBytes);
+console.log(envelope.fieldNumbers()); // top-level fields unknown to this WAProto build
+
+envelope.message.conversation = 'updated known field';
+const preservedBytes = encodeExperimentalMessage(envelope);
+```
+
+Known fields are re-encoded by the generated type; unknown fields are retained as their original
+wire bytes and appended after them. For nested unknown payloads, compose envelopes at the
+corresponding generated message type.
+
 ## Sending message types
 
 ### Text, edits, reactions
