@@ -35,8 +35,47 @@ sock.ev.on('connection.update', ({ connection, lastDisconnect, qr }) => {
 ```
 
 `sock.sendMessage(jid, content, options)` covers almost everything below. The content key you
-pass decides the message type. `jid` is `1234@s.whatsapp.net`, `123-456@g.us`, or
-`123@newsletter`; pass `{ quoted: msg }` in the third argument to reply.
+pass decides the message type. `jid` is `1234@s.whatsapp.net`, `123-456@g.us`, or `123@newsletter`; pass `{ quoted: msg }` in the third argument to reply.
+
+## Experimental protobuf lab
+
+This fork also exposes an opt-in wire-level toolkit for exploring message shapes that are not
+yet represented by a generated `WAProto` type in a downstream fork. It does not change ordinary
+message serialization or silently send unknown fields. Use `inspectProto` to inspect captured
+protobuf bytes, register a codec for a discovered shape, and use `createExperimentalMessage` to
+round-trip a currently known `WAProto.Message` container before sending it through the normal
+encrypted relay:
+
+```js
+import {
+  inspectProto, experimentalProto,
+  createExperimentalMessage, sendExperimentalMessage
+} from 'baileys';
+
+const fields = inspectProto(capturedBytes);
+console.log(fields.map(({ fieldNumber, wireType }) => ({ fieldNumber, wireType })));
+
+experimentalProto.register('my-experimental-payload', {
+  encode: value => new TextEncoder().encode(JSON.stringify(value)),
+  decode: bytes => JSON.parse(new TextDecoder().decode(bytes))
+});
+
+const payloadBytes = experimentalProto.encode('my-experimental-payload', { version: 1 });
+const decoded = experimentalProto.decode('my-experimental-payload', payloadBytes);
+
+// The messageType must already exist on WAProto.Message. This keeps the escape hatch
+// compatible with Baileys' normal encryption, retry, and relay pipeline.
+const built = createExperimentalMessage('interactiveMessage', {
+  body: { text: 'Experimental shape' }
+});
+await sendExperimentalMessage(sock, jid, 'interactiveMessage', {
+  body: { text: 'Experimental shape' }
+});
+```
+
+For genuinely new field numbers, use `encodeProtoFields` and `decodeProtoFields` to study and
+preserve raw wire fields, then add a generated schema and codec once the shape has been verified.
+Unknown fields are never invented or attached to a normal message automatically.
 
 ## Sending message types
 
